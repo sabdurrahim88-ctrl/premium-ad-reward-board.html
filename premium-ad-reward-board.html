@@ -1,0 +1,233 @@
+<!--
+Premium Ad Reward Board (single-file HTML)
+How to use:
+1. Save this file as `premium-ad-reward-board.html` on your computer.
+2. Open it in a modern browser (Chrome/Edge/Firefox). No server required.
+3. The app stores data (points & watched ads count) in localStorage.
+
+Features implemented:
+- UI closely modeled on the screenshot: centered dark board, gradient header, VIP badge
+- Shows: username placeholder, user id, Watched Ads, Earned Points, Progress bar
+- Buttons: Watch Ad (+0.50), Auto Show Ads (start auto claims), Stop Auto Ads
+- Referral link copy button (generates t.me deep link using stored user id)
+- Local persistence via localStorage
+- Clean, responsive CSS
+
+Note: This is a demo/clone UI with simulated ad awarding. To integrate real rewarded ads,
+attach your ad network SDK and call claimReward only after ad provider confirms view.
+--><!doctype html>
+
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Premium Ad Reward System — Demo</title>
+  <style>
+    :root{
+      --bg:#0e0f12;
+      --card:#111216;
+      --muted:#9aa0a6;
+      --accent-green:#34e89e;
+      --accent-orange:#f39c12;
+      --glass: rgba(255,255,255,0.03);
+    }
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Arial; background: radial-gradient(1200px 600px at 10% 30%, rgba(34,73,53,0.08), transparent), radial-gradient(900px 500px at 90% 70%, rgba(200,80,0,0.05), transparent), var(--bg); color:#e6eef8}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:40px}
+    .board{width:420px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.08));border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6);overflow:hidden}/* header */
+.board-header{padding:18px 20px; background:linear-gradient(90deg,#34e89e,#ff7a18); color:#022; display:flex;align-items:center;justify-content:space-between}
+.board-header h1{font-size:18px;margin:0; font-weight:700; color:#022}
+.board-header .sub{font-size:11px;opacity:.9;color:rgba(2,34,36,0.9)}
+
+.content{padding:18px}
+.user-card{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(0,0,0,0.06));padding:14px;border-radius:8px;display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.user-top{display:flex;justify-content:space-between;align-items:center}
+.user-top .name{font-weight:600}
+.badge{background:rgba(255,255,255,0.06);padding:6px 8px;border-radius:999px;font-weight:700;color:#ffd700;font-size:12px}
+.user-sub{font-size:12px;color:var(--muted)}
+
+.stats{display:flex;gap:12px;margin-top:10px}
+.stat{flex:1;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(0,0,0,0.04));padding:12px;border-radius:8px;text-align:center}
+.stat .num{font-size:20px;font-weight:700}
+.stat .label{font-size:12px;color:var(--muted);margin-top:6px}
+
+.progress-wrap{margin-top:14px}
+.progress-label{font-size:12px;color:var(--muted);margin-bottom:6px}
+.progress{height:8px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden}
+.progress > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent-green),var(--accent-orange));transition:width .4s}
+
+.actions{margin-top:16px;background:rgba(0,0,0,0.35);padding:14px;border-radius:10px}
+.btn{display:block;width:100%;padding:12px;border-radius:10px;border:none;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:10px}
+.btn-watch{background:linear-gradient(90deg,var(--accent-green),#2ecc71);color:#022}
+.btn-auto{background:linear-gradient(90deg,#ff7a18,#ff6b6b);color:#022}
+.btn-stop{background:linear-gradient(90deg,#34e89e,#ff7a18);color:#022}
+
+.visit{margin-top:14px;padding:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(0,0,0,0.04));border-radius:10px;text-align:center}
+.visit a{display:inline-block;padding:8px 16px;border-radius:8px;background:#2d9cff;color:white;text-decoration:none;font-weight:600}
+
+.log{font-size:13px;max-height:120px;overflow:auto;margin-top:12px}
+.log div{padding:6px;border-bottom:1px solid rgba(255,255,255,0.02)}
+
+@media(max-width:480px){.board{width:94%}}
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="board" role="application">
+      <div class="board-header">
+        <div>
+          <h1>Premium Ad Reward System</h1>
+          <div class="sub">Developer by <strong>INCOME IQBAL</strong></div>
+        </div>
+        <div class="badge">VIP USER</div>
+      </div><div class="content">
+    <div class="user-card">
+      <div class="user-top">
+        <div class="name" id="userName">User#<span id="userIdShort">000</span></div>
+        <div class="user-sub" id="userTag">User ID: <span id="userIdFull">USER-000</span></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="num" id="watchedCount">0</div>
+          <div class="label">Watched Ads</div>
+        </div>
+        <div class="stat">
+          <div class="num" id="earned">0.00</div>
+          <div class="label">Earned Points</div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-label">Progress to Bonus <span id="progressPercent">0%</span></div>
+        <div class="progress"><i id="progressBar"></i></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:8px">MONETAG INTERSTITIAL AD</div>
+      <button class="btn btn-watch" id="watchBtn">Watch Ad (+0.50)</button>
+      <button class="btn btn-auto" id="autoBtn">Auto Show Ads</button>
+      <button class="btn btn-stop" id="stopBtn">Stop Auto Ads</button>
+    </div>
+
+    <div class="visit">
+      <div style="color:lightblue;font-weight:700;margin-bottom:6px">Visit Our Telegram Channels</div>
+      <div style="color:var(--muted);font-size:13px;margin-bottom:10px">Check out our latest content and tools</div>
+      <a href="#" id="visitBtn">Visit Website</a>
+      <div style="margin-top:10px">
+        <button id="refBtn" style="padding:8px 12px;border-radius:8px;background:#444;border:none;color:#fff;cursor:pointer">Copy Referral Link</button>
+      </div>
+    </div>
+
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+  </div>  <script>
+    // Demo logic: store user in localStorage
+    const STORAGE_KEY = 'premium_demo_v1';
+    const DEFAULT = { id: null, username: null, points: 0, watched: 0 };
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || DEFAULT;
+
+    function ensureUser() {
+      if (!state.id) {
+        state.id = 'UID' + Math.floor(Math.random()*900000 + 100000);
+        state.username = 'user' + state.id.slice(-4);
+        persist();
+      }
+    }
+    function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    ensureUser();
+
+    // UI elements
+    const userNameEl = document.getElementById('userName');
+    const userIdShort = document.getElementById('userIdShort');
+    const userIdFull = document.getElementById('userIdFull');
+    const watchedEl = document.getElementById('watchedCount');
+    const earnedEl = document.getElementById('earned');
+    const progressBar = document.getElementById('progressBar');
+    const progressPercent = document.getElementById('progressPercent');
+    const logEl = document.getElementById('log');
+
+    function render(){
+      userNameEl.innerText = state.username;
+      userIdShort.innerText = state.id.slice(-3);
+      userIdFull.innerText = state.id;
+      watchedEl.innerText = state.watched;
+      earnedEl.innerText = parseFloat(state.points).toFixed(2);
+      const percent = Math.min(100, Math.round((state.points % 5) / 5 * 100)); // example: every 5 points bonus
+      progressBar.style.width = percent + '%';
+      progressPercent.innerText = percent + '%';
+    }
+
+    function log(msg){
+      const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString() + ' — ' + msg;
+      logEl.prepend(d);
+      // keep log reasonable
+      while(logEl.childElementCount > 80) logEl.removeChild(logEl.lastChild);
+    }
+
+    // Claim reward function (call after advertisement verified)
+    function claimReward(amount){
+      state.points = (parseFloat(state.points) + amount);
+      state.watched = (state.watched || 0) + 1;
+      persist();
+      render();
+      log('Awarded +' + amount.toFixed(2) + ' pts');
+    }
+
+    // Simulate watching an ad (in real integration show ad SDK then call claimReward)
+    async function simulateAdAndClaim(){
+      // UI feedback: disable watch button temporarily
+      watchBtn.disabled = true;
+      watchBtn.textContent = 'Watching...';
+      // simulate ad duration
+      await new Promise(r => setTimeout(r, 2500));
+      // after "ad", give reward
+      claimReward(0.50);
+      watchBtn.textContent = 'Watch Ad (+0.50)';
+      watchBtn.disabled = false;
+    }
+
+    // Auto ad loop
+    let autoInterval = null;
+    function startAuto(){
+      if (autoInterval) return;
+      log('Auto ads started');
+      autoInterval = setInterval(() => {
+        // guard: limit speed
+        if (document.hidden) return; // don't auto-claim if tab hidden
+        claimReward(0.50);
+      }, 4000); // every 4 seconds
+    }
+    function stopAuto(){
+      if(!autoInterval) return;
+      clearInterval(autoInterval); autoInterval = null; log('Auto ads stopped');
+    }
+
+    // bind buttons
+    const watchBtn = document.getElementById('watchBtn');
+    const autoBtn = document.getElementById('autoBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const refBtn = document.getElementById('refBtn');
+    const visitBtn = document.getElementById('visitBtn');
+
+    watchBtn.addEventListener('click', simulateAdAndClaim);
+    autoBtn.addEventListener('click', () => { startAuto(); });
+    stopBtn.addEventListener('click', () => { stopAuto(); });
+    refBtn.addEventListener('click', () => {
+      const link = `https://t.me/YourBot?start=${encodeURIComponent(state.id)}`;
+      navigator.clipboard.writeText(link).then(()=>{ alert('Referral link copied:\n' + link); }).catch(()=>{ prompt('Copy referral link', link); });
+    });
+
+    visitBtn.addEventListener('click', (e)=>{ e.preventDefault(); window.open('https://t.me/yourchannel', '_blank'); });
+
+    // initial render
+    render();
+
+    // expose for debugging
+    window._premiumDemo = { state, claimReward, startAuto, stopAuto };
+  </script></body>
+</html>
